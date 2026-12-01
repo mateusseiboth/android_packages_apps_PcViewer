@@ -114,16 +114,20 @@ class FileAccess(private val context: Context) {
      * Applies [edit] to [source] and writes it to [target] in [output]'s format. The photo's EXIF data is
      * copied from [exifFrom] (orientation reset, since the pixels are already turned).
      */
-    fun writeEdited(source: Bitmap, edit: ImageEdit, target: Uri, output: ImageOutput, exifFrom: Uri?) {
+    /** [size] scales the result to the width and height an app asked for (com.android.camera.action.CROP). */
+    fun writeEdited(
+        source: Bitmap, edit: ImageEdit, target: Uri, output: ImageOutput, exifFrom: Uri?, size: Pair<Int, Int>? = null,
+    ) {
         val crop = edit.cropPixels(source.width, source.height)
-        val result = Bitmap.createBitmap(crop.width, crop.height, Bitmap.Config.ARGB_8888)
-        Canvas(result).apply {
+        val cropped = Bitmap.createBitmap(crop.width, crop.height, Bitmap.Config.ARGB_8888)
+        Canvas(cropped).apply {
             translate(-crop.x.toFloat(), -crop.y.toFloat())
             concat(SvgRenderer.matrixOf(edit.geometry(source.width, source.height)))
             drawBitmap(source, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = ColorMatrixColorFilter(edit.colorMatrix())
             })
         }
+        val result = size?.let { (width, height) -> Bitmap.createScaledBitmap(cropped, width, height, true) } ?: cropped
         val temp = File.createTempFile("edited", "." + output.extensions.first(), context.cacheDir)
         runCatching {
             temp.outputStream().use { result.compress(compressFormats.getValue(output), JPEG_QUALITY, it) }

@@ -29,6 +29,10 @@ package `org.lineageos.pcviewer`.
   decoded again at full quality for saving and keep their **EXIF** data (date, camera, exposure, GPS) through
   androidx ExifInterface, with the orientation reset because the pixels are already turned. Leaving with
   changes asks first. The share sheet's Edit button lands here (see `config_preferredSystemImageEditor`).
+- **Crop for other apps**: `com.android.camera.action.CROP` (the avatar picker of Settings > Users, contacts) opens
+  the image straight in the editor, in the calling app's task (`CropActivity`), with the box held to the proportion
+  asked for (`aspectX`, `aspectY`). Save writes the crop to `EXTRA_OUTPUT`, scaled to `outputX` by `outputY`, and
+  returns it to the app; Cancel returns nothing.
 - **PDF** through `android.graphics.pdf.PdfRenderer`: pages rendered only while in view, zoom relative to the
   window width (bar, Ctrl+wheel), page indicator. **Password** entry for protected files (`LoadParams`).
   **Find in PDF** (Ctrl+F) across all pages (`Page.searchText`), with highlights, "3 / 12" and previous/next.

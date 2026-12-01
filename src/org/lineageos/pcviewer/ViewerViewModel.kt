@@ -24,6 +24,7 @@ import org.lineageos.pctexteditor.core.EncodingDetector
 import org.lineageos.pctexteditor.core.TextCodec
 import org.lineageos.pcviewer.core.Box
 import org.lineageos.pcviewer.core.CropAspect
+import org.lineageos.pcviewer.core.CropRequest
 import org.lineageos.pcviewer.core.CropBox
 import org.lineageos.pcviewer.core.CropHandle
 import org.lineageos.pcviewer.core.FileKind
@@ -112,6 +113,14 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     val mediaPermissionRequests = Channel<Unit>(Channel.CONFLATED)
     val folderRequests = Channel<Uri>(Channel.CONFLATED)
     val printJobs = Channel<PrintJob>(Channel.BUFFERED)
+
+    /** The answer to an app's crop request: where the crop was written, or null when it was cancelled. */
+    val cropResults = Channel<Uri?>(Channel.CONFLATED)
+
+    /** An app's com.android.camera.action.CROP: the image opens in the editor and the crop goes to [output]. */
+    private data class CropMode(val output: Uri, val request: CropRequest)
+
+    private var cropMode: CropMode? = null
 
     val item: ViewerItem? get() = content.item
     val isEditing: Boolean get() = edit != null
@@ -253,6 +262,14 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         if (shown.picture !is Picture.Still) return
         edit = ImageEdit()
         cropAspect = CropAspect.FREE
+        cropMode?.request?.ratio ?: return
+        val ratio = cropRatio() ?: return
+        updateEdit { it.copy(crop = CropBox.withRatio(it.crop, ratio)) }
+    }
+
+    fun startCrop(source: Uri, output: Uri, request: CropRequest) {
+        cropMode = CropMode(output, request)
+        show(Gallery.of(source, emptyList(), null))
     }
 
     fun updateEdit(change: (ImageEdit) -> ImageEdit) {
@@ -260,6 +277,8 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseCropAspect(aspect: CropAspect) {
+        // The app that asked for the crop fixed its proportion.
+        if (cropMode?.request?.ratio != null) return
         cropAspect = aspect
         val ratio = cropRatio() ?: return
         updateEdit { it.copy(crop = CropBox.withRatio(it.crop, ratio)) }
@@ -269,18 +288,25 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         updateEdit { it.copy(crop = CropBox.drag(it.crop, handle, dx, dy, cropRatio())) }
     }
 
-    fun cancelEdit() = guardEdits {}
+    fun cancelEdit() {
+        cropMode?.let { return finishCrop(null) }
+        guardEdits {}
+    }
 
     /** Overwrites the file when its format can be written back, otherwise asks where to save a copy. */
     fun saveEdit() {
         val shown = content as? ViewerContent.Image ?: return
         edit ?: return
+        cropMode?.let { crop ->
+            return writeEdited(shown, crop.output, crop.request.outputSize) { finishCrop(crop.output) }
+        }
         val canOverwrite = shown.item.kind == FileKind.IMAGE && ImageOutputs.canOverwrite(shown.item.mime)
         if (!canOverwrite) return saveEditAs()
         writeEdited(shown, shown.item.uri)
     }
 
     fun saveEditAs() {
+        cropMode?.let { return saveEdit() }
         val shown = content as? ViewerContent.Image ?: return
         edit ?: return
         val output = ImageOutputs.forMime(shown.item.mime.takeIf { shown.item.kind == FileKind.IMAGE })
@@ -431,7 +457,8 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         val shown = content as? ViewerContent.Image ?: return null
         val oriented = (edit ?: ImageEdit()).orientedSize(shown.original.width, shown.original.height)
         val imageAspect = oriented.width.toFloat() / oriented.height.coerceAtLeast(1)
-        return cropAspect.ratio(imageAspect)?.let { CropBox.normalisedRatio(it, imageAspect) }
+        val ratio = cropMode?.request?.ratio ?: cropAspect.ratio(imageAspect)
+        return ratio?.let { CropBox.normalisedRatio(it, imageAspect) }
     }
 
     private fun move(next: Gallery<Uri>) {
@@ -456,6 +483,8 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
             image = (loaded as? ViewerContent.Image)?.let {
                 ImageTransform.initial(Size2(it.original.width.toFloat(), it.original.height.toFloat()), viewport)
             }
+            // A crop request opens straight in the editor, on its one image.
+            if (cropMode != null) return@launch startEdit()
             (loaded.item ?: return@launch).takeIf { gallery?.size == 1 }?.let(::findNeighbours)
         }
     }
@@ -533,7 +562,18 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A copy of an SVG is drawn from the rendered bitmap; photos are decoded again at full quality. */
-    private fun writeEdited(shown: ViewerContent.Image, target: Uri) {
+    private fun finishCrop(output: Uri?) {
+        cropMode = null
+        edit = null
+        cropResults.trySend(output)
+    }
+
+    private fun writeEdited(
+        shown: ViewerContent.Image,
+        target: Uri,
+        size: Pair<Int, Int>? = null,
+        onSaved: () -> Unit = { onEditSaved(shown.item, target) },
+    ) {
         val changes = edit ?: return
         val stillBitmap = (shown.picture as? Picture.Still)?.bitmap ?: return
         val output = ImageOutputs.forMime(shown.item.mime.takeIf { shown.item.kind == FileKind.IMAGE })
@@ -542,10 +582,10 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
             val written = withContext(Dispatchers.IO) {
                 runCatching {
                     val source = files.decodeStill(shown.item.uri).takeIf { isPhoto } ?: stillBitmap
-                    files.writeEdited(source, changes, target, output, exifFrom = shown.item.uri.takeIf { isPhoto })
+                    files.writeEdited(source, changes, target, output, exifFrom = shown.item.uri.takeIf { isPhoto }, size = size)
                 }
             }
-            written.onSuccess { onEditSaved(shown.item, target) }.onFailure { message(R.string.save_failed) }
+            written.onSuccess { onSaved() }.onFailure { message(R.string.save_failed) }
         }
     }
 

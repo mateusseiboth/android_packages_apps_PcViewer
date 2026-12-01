@@ -56,5 +56,17 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Crop requests from other apps: in the caller's task, so the result goes back to it. -->
+        <activity
+            android:name=".CropActivity"
+            android:exported="true"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
+            <intent-filter>
+                <action android:name="com.android.camera.action.CROP" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
