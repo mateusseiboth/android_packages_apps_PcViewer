@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Forward10
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Replay10
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -89,62 +92,73 @@ private fun VideoSurface(playback: MediaPlayback) {
 
 @Composable
 private fun AudioArt(name: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(160.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.MusicNote, contentDescription = null, modifier = Modifier.size(72.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
-        Text(name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+    Column(
+        Modifier.padding(top = TOP_INSET, start = 24.dp, end = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(28.dp),
+    ) {
+        IconTile(Icons.Outlined.MusicNote, Accent.PRIMARY, size = 176.dp, shape = RoundedCornerShape(48.dp))
+        Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun MediaFailed(name: String) {
-    Text(
-        stringResource(R.string.media_failed, name),
-        modifier = Modifier.padding(24.dp),
-        style = MaterialTheme.typography.bodyLarge,
-        textAlign = TextAlign.Center,
-    )
+    StateCard {
+        EmptyState(Icons.Outlined.BrokenImage, stringResource(R.string.cant_open_title), body = stringResource(R.string.media_failed, name), accent = Accent.ERROR)
+    }
 }
 
+/** A floating card with the progress and the buttons. */
 @Composable
 private fun MediaControls(playback: MediaPlayback) {
     val duration = playback.duration.coerceAtLeast(1)
     val positionLabel = stringResource(R.string.media_position)
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(MediaTime.format(playback.position), style = MaterialTheme.typography.labelMedium)
-            Slider(
-                value = playback.position.toFloat() / duration,
-                onValueChange = { playback.seekTo((it * duration).toLong()) },
-                enabled = playback.isReady,
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = positionLabel },
-            )
-            Text(MediaTime.format(playback.duration), style = MaterialTheme.typography.labelMedium)
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = playback::nextSpeed) {
-                Text(stringResource(R.string.speed_value, formatSpeed(playback.speed)))
-            }
-            IconButton(onClick = { playback.skip(-MediaTime.SKIP_MILLIS) }) {
-                Icon(Icons.Outlined.Replay10, contentDescription = stringResource(R.string.back_10))
-            }
-            val playLabel = R.string.pause.takeIf { playback.isPlaying } ?: R.string.play
-            FilledIconButton(onClick = playback::toggle, modifier = Modifier.size(56.dp), enabled = playback.isReady) {
-                Icon(Icons.Filled.Pause.takeIf { playback.isPlaying } ?: Icons.Filled.PlayArrow, contentDescription = stringResource(playLabel))
-            }
-            IconButton(onClick = { playback.skip(MediaTime.SKIP_MILLIS) }) {
-                Icon(Icons.Outlined.Forward10, contentDescription = stringResource(R.string.forward_10))
-            }
-            val muteLabel = R.string.unmute.takeIf { playback.isMuted } ?: R.string.mute
-            IconButton(onClick = playback::toggleMute) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.VolumeOff.takeIf { playback.isMuted } ?: Icons.AutoMirrored.Outlined.VolumeUp,
-                    contentDescription = stringResource(muteLabel),
-                )
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
+        Surface(
+            Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+            shape = CARD_SHAPE,
+            color = chromeColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 8.dp,
+        ) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(MediaTime.format(playback.position), style = MaterialTheme.typography.labelMedium.tabular())
+                    Slider(
+                        value = playback.position.toFloat() / duration,
+                        onValueChange = { playback.seekTo((it * duration).toLong()) },
+                        enabled = playback.isReady,
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = positionLabel },
+                    )
+                    Text(MediaTime.format(playback.duration), style = MaterialTheme.typography.labelMedium.tabular())
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = playback::nextSpeed, modifier = Modifier.widthIn(min = 64.dp)) {
+                        Text(stringResource(R.string.speed_value, formatSpeed(playback.speed)), style = MaterialTheme.typography.labelLarge.tabular())
+                    }
+                    IconButton(onClick = { playback.skip(-MediaTime.SKIP_MILLIS) }) {
+                        Icon(Icons.Outlined.Replay10, contentDescription = stringResource(R.string.back_10))
+                    }
+                    val playLabel = R.string.pause.takeIf { playback.isPlaying } ?: R.string.play
+                    FilledIconButton(onClick = playback::toggle, modifier = Modifier.padding(horizontal = 8.dp).size(60.dp), enabled = playback.isReady) {
+                        Icon(
+                            Icons.Filled.Pause.takeIf { playback.isPlaying } ?: Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(playLabel),
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                    IconButton(onClick = { playback.skip(MediaTime.SKIP_MILLIS) }) {
+                        Icon(Icons.Outlined.Forward10, contentDescription = stringResource(R.string.forward_10))
+                    }
+                    val muteLabel = R.string.unmute.takeIf { playback.isMuted } ?: R.string.mute
+                    IconButton(onClick = playback::toggleMute, modifier = Modifier.widthIn(min = 64.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.VolumeOff.takeIf { playback.isMuted } ?: Icons.AutoMirrored.Outlined.VolumeUp,
+                            contentDescription = stringResource(muteLabel),
+                        )
+                    }
+                }
             }
         }
     }

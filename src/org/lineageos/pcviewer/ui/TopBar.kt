@@ -1,51 +1,51 @@
 package org.lineageos.pcviewer.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.RotateLeft
-import androidx.compose.material.icons.automirrored.outlined.RotateRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,38 +55,54 @@ import org.lineageos.pcviewer.ViewerContent
 import org.lineageos.pcviewer.ViewerViewModel
 import org.lineageos.pcviewer.core.FileKind
 
-/** File name on the left; the actions the shown content allows on the right. Editing has its own bar. */
+/**
+ * Two floating pills: the file name (and its place in the folder) on the left, the actions the shown content
+ * allows on the right. Editing swaps the actions for Cancel and Save.
+ */
 @Composable
-fun TopBar(vm: ViewerViewModel, actions: ScreenActions, typing: MutableState<Boolean>) {
+fun TopBar(vm: ViewerViewModel, actions: ScreenActions, typing: MutableState<Boolean>, hold: MutableState<Boolean>) {
     Row(
-        Modifier.fillMaxWidth().height(56.dp).background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(start = 20.dp, end = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            vm.item?.name ?: stringResource(R.string.app_name),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (vm.isEditing) return@Row EditingActions(vm)
-        ViewingActions(vm, actions, typing)
+        TitlePill(vm, Modifier.weight(1f, fill = false).padding(end = 12.dp))
+        ChromePill {
+            if (vm.isEditing) return@ChromePill EditingActions(vm, hold)
+            ViewingActions(vm, actions, typing, hold)
+        }
     }
 }
 
 @Composable
-private fun EditingActions(vm: ViewerViewModel) {
-    var open by remember { mutableStateOf(false) }
+private fun TitlePill(vm: ViewerViewModel, modifier: Modifier) {
+    val place = vm.gallery?.takeIf { it.size > 1 }
+    ChromePill(modifier) {
+        Text(
+            vm.item?.name ?: stringResource(R.string.app_name),
+            modifier = Modifier.weight(1f, fill = false).padding(start = 16.dp, end = 16.dp.takeIf { place == null } ?: 8.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        place?.let {
+            TonalLabel(stringResource(R.string.page_indicator, it.position, it.size), Accent.PRIMARY, Modifier.padding(end = 10.dp))
+        }
+    }
+}
+
+@Composable
+private fun EditingActions(vm: ViewerViewModel, hold: MutableState<Boolean>) {
     TextButton(onClick = vm::cancelEdit) { Text(stringResource(R.string.cancel)) }
-    FilledTonalButton(onClick = vm::saveEdit, modifier = Modifier.padding(start = 4.dp)) { Text(stringResource(R.string.save)) }
+    Button(onClick = vm::saveEdit, modifier = Modifier.padding(start = 4.dp)) { Text(stringResource(R.string.save)) }
     Box {
-        IconButton(onClick = { open = true }) {
+        IconButton(onClick = { hold.value = true }) {
             Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.save_as))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = hold.value, onDismissRequest = { hold.value = false }, shape = ROW_SHAPE) {
             DropdownMenuItem(text = { Text(stringResource(R.string.save_as)) }, onClick = {
-                open = false
+                hold.value = false
                 vm.saveEditAs()
             })
         }
@@ -94,17 +110,15 @@ private fun EditingActions(vm: ViewerViewModel) {
 }
 
 @Composable
-private fun ViewingActions(vm: ViewerViewModel, actions: ScreenActions, typing: MutableState<Boolean>) {
+private fun ViewingActions(vm: ViewerViewModel, actions: ScreenActions, typing: MutableState<Boolean>, hold: MutableState<Boolean>) {
     val content = vm.content
     val search = vm.pdfSearch
     if (content is ViewerContent.Pdf && search != null) SearchField(vm, typing)
     if (content is ViewerContent.Pdf && search == null) BarIcon(Icons.Outlined.Search, R.string.find_in_pdf, vm::openSearch)
-    if (content is ViewerContent.Image || content is ViewerContent.Pdf) ZoomControls(vm)
-    if (content is ViewerContent.Image) RotateControls(vm)
     if ((content as? ViewerContent.Image)?.picture is Picture.Still) BarIcon(Icons.Outlined.Tune, R.string.edit, vm::startEdit)
     if (content.item?.kind == FileKind.TEXT) BarIcon(Icons.Outlined.Edit, R.string.edit_file, actions.edit)
     if (content.item != null) BarIcon(Icons.Outlined.Share, R.string.share, actions.share)
-    MoreMenu(vm, actions)
+    MoreMenu(vm, actions, hold)
 }
 
 /** Find in PDF: the query, "3 / 12", previous, next and close. */
@@ -113,19 +127,27 @@ private fun SearchField(vm: ViewerViewModel, typing: MutableState<Boolean>) {
     val search = vm.pdfSearch ?: return
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    OutlinedTextField(
+    val clear = Color.Transparent
+    TextField(
         value = search.query,
         onValueChange = vm::setSearchQuery,
         modifier = Modifier.width(280.dp).focusRequester(focus).onFocusChanged { typing.value = it.isFocused },
         placeholder = { Text(stringResource(R.string.find_in_pdf)) },
         singleLine = true,
+        shape = PILL_SHAPE,
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = clear,
+            unfocusedIndicatorColor = clear,
+            disabledIndicatorColor = clear,
+            errorIndicatorColor = clear,
+        ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { vm.searchNext() }),
         suffix = {
             search.query.takeIf { it.isNotBlank() }?.let {
                 Text(
                     stringResource(R.string.match_count, search.cursor.position, search.cursor.count),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.tabular(),
                 )
             }
         },
@@ -139,40 +161,26 @@ private fun SearchField(vm: ViewerViewModel, typing: MutableState<Boolean>) {
 }
 
 @Composable
-private fun ZoomControls(vm: ViewerViewModel) {
-    val percent = vm.image?.percent ?: (vm.pdfZoom * 100).toInt()
-    BarIcon(Icons.Filled.Remove, R.string.zoom_out, vm::zoomOut)
-    TextButton(onClick = vm::fit) { Text(stringResource(R.string.zoom_percent, percent)) }
-    BarIcon(Icons.Filled.Add, R.string.zoom_in, vm::zoomIn)
-}
-
-@Composable
-private fun RotateControls(vm: ViewerViewModel) {
-    BarIcon(Icons.AutoMirrored.Outlined.RotateLeft, R.string.rotate_left, vm::rotateLeft)
-    BarIcon(Icons.AutoMirrored.Outlined.RotateRight, R.string.rotate_right, vm::rotateRight)
-}
-
-@Composable
-private fun MoreMenu(vm: ViewerViewModel, actions: ScreenActions) {
-    var open by remember { mutableStateOf(false) }
+private fun MoreMenu(vm: ViewerViewModel, actions: ScreenActions, hold: MutableState<Boolean>) {
     val hasFile = vm.item != null
     val printable = vm.content is ViewerContent.Image || vm.content is ViewerContent.Pdf || vm.content is ViewerContent.Text
     val entries = listOf(
-        MenuEntry(R.string.open_other, true, actions.open),
-        MenuEntry(R.string.rename, hasFile, vm::requestRename),
-        MenuEntry(R.string.trash, hasFile, vm::trash),
-        MenuEntry(R.string.print, printable, vm::print),
-        MenuEntry(R.string.file_info, hasFile, vm::showDetails),
+        MenuEntry(R.string.open_other, Icons.Outlined.FolderOpen, true, actions.open),
+        MenuEntry(R.string.rename, Icons.Outlined.DriveFileRenameOutline, hasFile, vm::requestRename),
+        MenuEntry(R.string.print, Icons.Outlined.Print, printable, vm::print),
+        MenuEntry(R.string.file_info, Icons.Outlined.Info, hasFile, vm::showDetails),
+        MenuEntry(R.string.trash, Icons.Outlined.Delete, hasFile, vm::trash),
     )
     Box {
-        BarIcon(Icons.Filled.MoreVert, R.string.more_options) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        BarIcon(Icons.Filled.MoreVert, R.string.more_options) { hold.value = true }
+        DropdownMenu(expanded = hold.value, onDismissRequest = { hold.value = false }, shape = ROW_SHAPE) {
             entries.forEach { entry ->
                 DropdownMenuItem(
                     text = { Text(stringResource(entry.label)) },
+                    leadingIcon = { Icon(entry.icon, contentDescription = null) },
                     enabled = entry.enabled,
                     onClick = {
-                        open = false
+                        hold.value = false
                         entry.onClick()
                     },
                 )
@@ -181,7 +189,7 @@ private fun MoreMenu(vm: ViewerViewModel, actions: ScreenActions) {
     }
 }
 
-private data class MenuEntry(val label: Int, val enabled: Boolean, val onClick: () -> Unit)
+private data class MenuEntry(val label: Int, val icon: ImageVector, val enabled: Boolean, val onClick: () -> Unit)
 
 @Composable
 private fun BarIcon(icon: ImageVector, label: Int, onClick: () -> Unit) {

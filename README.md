@@ -12,6 +12,10 @@ package `org.lineageos.pcviewer`.
 
 ## What it does
 
+- **Look**: the content sits on a dark canvas; the file name and the actions float over it as rounded bars, and a
+  zoom bar (rotate, page, zoom, fit) floats at the bottom. Over an image, PDF or video the bars fade out after three
+  seconds and return on any pointer move or key. Dialogs, states and the editor panel use the same rounded cards as
+  the other PC apps (`ui/Design.kt`).
 - **Opens** `VIEW` and `QUICK_VIEW` of `image/*`, `application/pdf`, `text/plain`, `audio/*`, `video/*` and
   `application/ogg`, and `EDIT` of `image/*` (`content` and `file` URIs). Each file gets its own window
   (`documentLaunchMode="intoExisting"`, `taskAffinity=""`). From the launcher it shows a welcome with "Open file".

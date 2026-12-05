@@ -1,17 +1,27 @@
 package org.lineageos.pcviewer.ui
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+
+private val SCHEMES: Map<Boolean, (Context) -> ColorScheme> = mapOf(
+    false to ::dynamicLightColorScheme,
+    true to ::dynamicDarkColorScheme,
+)
 
 /** Material 3 with the system's dynamic colors, like the other desktop apps. */
 @Composable
 fun ViewerTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val colors = dynamicDarkColorScheme(context).takeIf { dark } ?: dynamicLightColorScheme(context)
-    MaterialTheme(colorScheme = colors, content = content)
+    val scheme = SCHEMES.getValue(isSystemInDarkTheme())(LocalContext.current)
+    // Text outside a Surface takes LocalContentColor, black by default: onSurface keeps it readable.
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
 }

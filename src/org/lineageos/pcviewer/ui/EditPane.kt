@@ -1,7 +1,6 @@
 package org.lineageos.pcviewer.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,18 +12,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Flip
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -47,8 +51,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -76,9 +82,9 @@ private val HANDLE_TOUCH = 24.dp
 
 /** The image as it will be saved, with the crop box to drag, and the tools on the right. */
 @Composable
-fun EditPane(bitmap: android.graphics.Bitmap, original: PixelSize, vm: ViewerViewModel) {
+fun EditPane(bitmap: android.graphics.Bitmap, original: PixelSize, vm: ViewerViewModel, modifier: Modifier = Modifier) {
     val edit = vm.edit ?: return
-    Row(Modifier.fillMaxSize()) {
+    Row(modifier.fillMaxSize()) {
         EditPreview(bitmap, original, edit, vm, Modifier.weight(1f))
         EditTools(edit, vm)
     }
@@ -95,7 +101,7 @@ private fun EditPreview(
     val image = remember(bitmap) { bitmap.asImageBitmap() }
     val current by rememberUpdatedState(edit)
     var handle by remember { mutableStateOf<CropHandle?>(null) }
-    BoxWithConstraints(modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
+    BoxWithConstraints(modifier.fillMaxHeight()) {
         val margin = with(androidx.compose.ui.platform.LocalDensity.current) { PREVIEW_MARGIN.toPx() }
         val touch = with(androidx.compose.ui.platform.LocalDensity.current) { HANDLE_TOUCH.toPx() }
         val area = Size(constraints.maxWidth - 2 * margin, constraints.maxHeight - 2 * margin)
@@ -185,36 +191,43 @@ private fun composeMatrix(affine: Affine) = Matrix().apply {
 
 @Composable
 private fun EditTools(edit: ImageEdit, vm: ViewerViewModel) {
-    Column(
-        Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Surface(
+        Modifier.width(320.dp).fillMaxHeight().padding(start = 4.dp, end = 16.dp, bottom = 16.dp),
+        shape = CARD_SHAPE,
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 4.dp,
     ) {
-        Section(R.string.crop)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CropAspect.entries.forEach { aspect ->
-                FilterChip(
-                    selected = vm.cropAspect == aspect,
-                    onClick = { vm.chooseCropAspect(aspect) },
-                    label = { Text(stringResource(ASPECT_LABELS.getValue(aspect))) },
-                )
+        Column(
+            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Section(R.string.crop, Icons.Outlined.Crop)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CropAspect.entries.forEach { aspect ->
+                    FilterChip(
+                        selected = vm.cropAspect == aspect,
+                        onClick = { vm.chooseCropAspect(aspect) },
+                        label = { Text(stringResource(ASPECT_LABELS.getValue(aspect))) },
+                        shape = PILL_SHAPE,
+                    )
+                }
             }
-        }
-        Section(R.string.rotate_flip)
-        Row {
-            Tool(R.string.rotate_left, { Icon(Icons.AutoMirrored.Outlined.RotateLeft, it) }) { vm.rotateLeft() }
-            Tool(R.string.rotate_right, { Icon(Icons.AutoMirrored.Outlined.RotateRight, it) }) { vm.rotateRight() }
-            Tool(R.string.flip_horizontal, { Icon(Icons.Outlined.Flip, it) }) { vm.updateEdit { e -> e.flipHorizontally() } }
-            Tool(R.string.flip_vertical, { Icon(Icons.Outlined.Flip, it, Modifier.rotate(90f)) }) {
-                vm.updateEdit { e -> e.flipVertically() }
+            Section(R.string.rotate_flip, Icons.Outlined.Flip, Modifier.padding(top = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tool(R.string.rotate_left, { Icon(Icons.AutoMirrored.Outlined.RotateLeft, it) }) { vm.rotateLeft() }
+                Tool(R.string.rotate_right, { Icon(Icons.AutoMirrored.Outlined.RotateRight, it) }) { vm.rotateRight() }
+                Tool(R.string.flip_horizontal, { Icon(Icons.Outlined.Flip, it) }) { vm.updateEdit { e -> e.flipHorizontally() } }
+                Tool(R.string.flip_vertical, { Icon(Icons.Outlined.Flip, it, Modifier.rotate(90f)) }) {
+                    vm.updateEdit { e -> e.flipVertically() }
+                }
             }
-        }
-        Section(R.string.adjust)
-        Text(stringResource(R.string.brightness), style = MaterialTheme.typography.bodyMedium)
-        Slider(value = edit.brightness, onValueChange = { v -> vm.updateEdit { it.copy(brightness = v) } }, valueRange = -1f..1f)
-        Text(stringResource(R.string.contrast), style = MaterialTheme.typography.bodyMedium)
-        Slider(value = edit.contrast, onValueChange = { v -> vm.updateEdit { it.copy(contrast = v) } }, valueRange = 0f..2f)
-        Box(Modifier.padding(top = 8.dp)) {
-            OutlinedButton(onClick = { vm.updateEdit { it.reset() } }, enabled = !edit.isIdentity) {
+            Section(R.string.adjust, Icons.Outlined.Tune, Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.brightness), style = MaterialTheme.typography.bodyMedium)
+            Slider(value = edit.brightness, onValueChange = { v -> vm.updateEdit { it.copy(brightness = v) } }, valueRange = -1f..1f)
+            Text(stringResource(R.string.contrast), style = MaterialTheme.typography.bodyMedium)
+            Slider(value = edit.contrast, onValueChange = { v -> vm.updateEdit { it.copy(contrast = v) } }, valueRange = 0f..2f)
+            FilledTonalButton(onClick = { vm.updateEdit { it.reset() } }, enabled = !edit.isIdentity, modifier = Modifier.padding(top = 8.dp)) {
                 Text(stringResource(R.string.reset))
             }
         }
@@ -222,12 +235,15 @@ private fun EditTools(edit: ImageEdit, vm: ViewerViewModel) {
 }
 
 @Composable
-private fun Section(label: Int) {
-    Text(stringResource(label), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+private fun Section(label: Int, icon: ImageVector, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconTile(icon, Accent.PRIMARY, size = 32.dp, shape = RoundedCornerShape(10.dp))
+        Text(stringResource(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable
 private fun Tool(label: Int, icon: @Composable (String) -> Unit, onClick: () -> Unit) {
     val description = stringResource(label)
-    IconButton(onClick = onClick) { icon(description) }
+    FilledTonalIconButton(onClick = onClick) { icon(description) }
 }

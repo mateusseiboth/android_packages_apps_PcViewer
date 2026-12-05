@@ -3,10 +3,16 @@ package org.lineageos.pcviewer.ui
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Button
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,16 +30,20 @@ import org.lineageos.pcviewer.core.MediaTime
 @Composable
 fun DetailsDialog(content: ViewerContent, onDismiss: () -> Unit) {
     val item = content.item ?: return
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.details_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                detailRows(content, item).forEach { (label, value) -> DetailRow(stringResource(label), value) }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
-    )
+    ViewerAlert(
+        Icons.Outlined.Info,
+        Accent.PRIMARY,
+        stringResource(R.string.details_title),
+        onDismiss,
+        confirm = { Button(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(TILE_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            detailRows(content, item).forEach { (label, value) -> DetailRow(stringResource(label), value) }
+        }
+    }
 }
 
 @Composable
@@ -76,6 +86,6 @@ private fun typeLabel(item: ViewerItem): String {
 private fun DetailRow(label: String, value: String) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+        Text(value, style = MaterialTheme.typography.bodyLarge.tabular())
     }
 }

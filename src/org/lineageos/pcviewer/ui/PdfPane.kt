@@ -16,13 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -59,7 +56,7 @@ import org.lineageos.pcviewer.core.LinkHits
 import org.lineageos.pcviewer.core.LinkTarget
 import org.lineageos.pcviewer.core.PageLink
 
-private val PAGE_SPACING = 8.dp
+private val PAGE_SPACING = 12.dp
 private val MAX_PAGE_WIDTH = 960.dp
 private const val WHEEL_ZOOM_STEP = 1.1f
 
@@ -95,7 +92,7 @@ fun PdfPane(document: PdfDocument, zoom: Float, search: PdfSearch?, actions: Pdf
             LazyColumn(
                 state = list,
                 modifier = Modifier.width(listWidth).fillMaxHeight(),
-                contentPadding = PaddingValues(vertical = PAGE_SPACING * 2),
+                contentPadding = PaddingValues(top = TOP_INSET, bottom = BOTTOM_INSET),
                 verticalArrangement = Arrangement.spacedBy(PAGE_SPACING),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -104,7 +101,6 @@ fun PdfPane(document: PdfDocument, zoom: Float, search: PdfSearch?, actions: Pdf
                 }
             }
         }
-        PageIndicator(list, document.pageCount, Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -143,7 +139,7 @@ private fun PdfPage(document: PdfDocument, index: Int, width: Dp, matches: PageM
     val current = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
     Box(
         Modifier.width(width).aspectRatio(page.width.toFloat() / page.height.coerceAtLeast(1))
-            .shadow(2.dp).background(Color.White).semantics { contentDescription = description }
+            .shadow(6.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(Color.White).semantics { contentDescription = description }
             .pointerInput(links, targetWidth) {
                 detectTapGestures { at ->
                     val points = size.width.toFloat() / page.width.coerceAtLeast(1)
@@ -161,22 +157,5 @@ private fun PdfPage(document: PdfDocument, index: Int, width: Dp, matches: PageM
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PageIndicator(list: LazyListState, count: Int, modifier: Modifier) {
-    val page = list.firstVisibleItemIndex + 1
-    Surface(
-        modifier = modifier.padding(end = 42.dp, bottom = 16.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-    ) {
-        Text(
-            stringResource(R.string.page_indicator, page, count),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            fontSize = 12.sp,
-        )
     }
 }

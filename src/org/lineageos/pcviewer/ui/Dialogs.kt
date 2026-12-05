@@ -6,6 +6,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -51,6 +62,29 @@ fun ViewerDialogs(vm: ViewerViewModel) {
     }
 }
 
+/** The frame of every dialog: a big rounded card with an icon tile, the title, the content and the buttons. */
+@Composable
+fun ViewerAlert(
+    icon: ImageVector,
+    accent: Accent,
+    title: String,
+    onDismiss: () -> Unit,
+    confirm: @Composable () -> Unit,
+    dismiss: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = CARD_SHAPE,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = { IconTile(icon, accent, size = 48.dp) },
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        text = content,
+        confirmButton = confirm,
+        dismissButton = dismiss,
+    )
+}
+
 @Composable
 private fun RenameDialog(name: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(name, TextRange(0, FileNames.baseLength(name)))) }
@@ -58,24 +92,26 @@ private fun RenameDialog(name: String, onRename: (String) -> Unit, onDismiss: ()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val confirm = { field.text.trim().takeIf { problem == null && it != name }?.let(onRename) ?: onDismiss() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.rename_title)) },
-        text = {
-            OutlinedTextField(
-                value = field,
-                onValueChange = { field = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                singleLine = true,
-                isError = problem != null,
-                supportingText = { problem?.let { Text(problemText(it)) } },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { confirm() }),
-            )
-        },
-        confirmButton = { TextButton(onClick = { confirm() }, enabled = problem == null) { Text(stringResource(R.string.rename)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    ViewerAlert(
+        Icons.Outlined.DriveFileRenameOutline,
+        Accent.PRIMARY,
+        stringResource(R.string.rename_title),
+        onDismiss,
+        confirm = { Button(onClick = { confirm() }, enabled = problem == null) { Text(stringResource(R.string.rename)) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        OutlinedTextField(
+            value = field,
+            onValueChange = { field = it },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            singleLine = true,
+            shape = ROW_SHAPE,
+            isError = problem != null,
+            supportingText = { problem?.let { Text(problemText(it)) } },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { confirm() }),
+        )
+    }
 }
 
 @Composable
@@ -87,24 +123,31 @@ private fun problemText(problem: NameProblem): String = when (problem) {
 
 @Composable
 private fun DeleteDialog(name: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_title)) },
-        text = { Text(stringResource(R.string.delete_message, name)) },
-        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    val colors = MaterialTheme.colorScheme
+    ViewerAlert(
+        Icons.Outlined.Delete,
+        Accent.ERROR,
+        stringResource(R.string.delete_title),
+        onDismiss,
+        confirm = {
+            Button(onClick = onDelete, colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
+                Text(stringResource(R.string.delete))
+            }
+        },
+        dismiss = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) { Text(stringResource(R.string.delete_message, name)) }
 }
 
 @Composable
 private fun DiscardDialog(name: String, onAnswer: (Boolean) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onAnswer(false) },
-        title = { Text(stringResource(R.string.discard_title)) },
-        text = { Text(stringResource(R.string.discard_message, name)) },
-        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.discard)) } },
-        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.keep_editing)) } },
-    )
+    ViewerAlert(
+        Icons.Outlined.Tune,
+        Accent.TERTIARY,
+        stringResource(R.string.discard_title),
+        onDismiss = { onAnswer(false) },
+        confirm = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.discard)) } },
+        dismiss = { Button(onClick = { onAnswer(false) }) { Text(stringResource(R.string.keep_editing)) } },
+    ) { Text(stringResource(R.string.discard_message, name)) }
 }
 
 /** Asks for a protected PDF's password, in place of the pages. */
@@ -114,24 +157,32 @@ fun PdfPasswordState(name: String, wrongPassword: Boolean, onOpen: (String) -> U
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val wrongHint: @Composable () -> Unit = { Text(stringResource(R.string.pdf_password_wrong)) }
-    Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 3.dp, modifier = Modifier.widthIn(max = 420.dp).padding(24.dp)) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.pdf_password_title), style = MaterialTheme.typography.headlineSmall)
-            Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    StateCard {
+        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            IconTile(Icons.Outlined.Lock, Accent.TERTIARY, size = 64.dp, shape = RoundedCornerShape(20.dp))
+            Text(stringResource(R.string.pdf_password_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 label = { Text(stringResource(R.string.pdf_password_hint)) },
                 singleLine = true,
+                shape = ROW_SHAPE,
                 isError = wrongPassword,
                 supportingText = wrongHint.takeIf { wrongPassword },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { onOpen(password) }),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { onOpen(password) }, enabled = password.isNotEmpty()) { Text(stringResource(R.string.open)) }
+            Button(onClick = { onOpen(password) }, enabled = password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.open))
             }
         }
     }
@@ -141,11 +192,22 @@ fun PdfPasswordState(name: String, wrongPassword: Boolean, onOpen: (String) -> U
 @Composable
 fun FolderBanner(access: FolderAccess, onAllow: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val text = R.string.folder_media.takeIf { access == FolderAccess.Media } ?: R.string.folder_tree
-    Surface(modifier = modifier.padding(16.dp).widthIn(max = 640.dp), shape = MaterialTheme.shapes.large, tonalElevation = 6.dp, shadowElevation = 3.dp) {
-        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        modifier = modifier.padding(horizontal = 16.dp).widthIn(max = 640.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = chromeColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            IconTile(Icons.Outlined.FolderOpen, Accent.SECONDARY, size = 40.dp, shape = RoundedCornerShape(12.dp))
             Text(stringResource(text), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.not_now)) }
-            TextButton(onClick = onAllow) { Text(stringResource(R.string.allow)) }
+            Button(onClick = onAllow) { Text(stringResource(R.string.allow)) }
         }
     }
 }
