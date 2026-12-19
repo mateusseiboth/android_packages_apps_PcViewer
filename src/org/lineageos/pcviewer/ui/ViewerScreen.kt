@@ -18,8 +18,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -127,7 +130,10 @@ fun ViewerScreen(vm: ViewerViewModel) {
                             pokes.trySend(Unit)
                         }
                     }
-                },
+                }
+                // The canvas fills the window; the content and the bars stay clear of the system bars (the top
+                // status bar of the two-bar layout covers a maximized or fullscreen window).
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             MainArea(vm, actions, chrome)
             FloatingBar(chrome, Modifier.align(Alignment.TopCenter), top = true) { TopBar(vm, actions, typing, hold) }
